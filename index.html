@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArbScope Convert Pro</title>
+<style>
+:root{color-scheme:dark;--bg:#080d16;--panel:#111a29;--line:#243249;--muted:#8fa1b8;--text:#edf4ff;--green:#27d69a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#14243c 0,transparent 35%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1100px;margin:auto;padding:24px 16px 50px}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font-size:clamp(23px,5vw,34px);margin:0}.sub{color:var(--muted);margin:7px 0 22px}.pill{border:1px solid #176b53;color:var(--green);padding:6px 10px;border-radius:20px;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.card{background:linear-gradient(145deg,#142033,#101827);border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}
+.label{color:var(--muted);font-size:12px}.value{font-size:25px;font-weight:700;margin-top:5px}.green{color:var(--green)}.muted{color:var(--muted)}
+.section{margin-top:18px}.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+button{background:#2879e5;color:white;border:0;border-radius:9px;padding:11px 16px;font-weight:650;font-size:14px}button:disabled{opacity:.5}
+table{width:100%;border-collapse:collapse;min-width:680px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:500}.tablewrap{overflow:auto}
+.status{padding:13px;border:1px solid var(--line);border-radius:10px;background:#0e1725;color:var(--muted);line-height:1.5}
+footer{color:var(--muted);font-size:12px;line-height:1.6;margin-top:18px}
+@media(max-width:650px){main{padding:18px 12px}.grid{grid-template-columns:1fr 1fr}.grid .card:last-child{grid-column:span 2}.value{font-size:22px}}
+</style></head><body><main>
+<div class="top"><div><h1>ArbScope Convert Pro</h1><div class="sub">Binance Convert vs Spot · executable-price research</div></div><span class="pill">PAPER MODE · NO ORDERS</span></div>
+<div class="grid"><div class="card"><div class="label">Simulation capital</div><div class="value">$100.00</div></div>
+<div class="card"><div class="label">Minimum net profit</div><div class="value">$0.20</div></div>
+<div class="card"><div class="label">Qualified opportunities</div><div class="value" id="count">—</div></div></div>
+<div class="section bar"><div><strong>Live opportunity check</strong><div class="label" id="updated">Waiting for first check…</div></div><button id="refresh">Check now</button></div>
+<div class="status" id="status">Loading Binance market data…</div>
+<div class="section card"><div class="bar"><strong>Profitable opportunities only</strong><span class="label">Sorted by estimated net USD</span></div>
+<div class="tablewrap"><table><thead><tr><th>Asset</th><th>Route</th><th>Gross P/L</th><th>Fees</th><th>Slippage reserve</th><th>Net P/L</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="muted">No check completed yet.</td></tr></tbody></table></div></div>
+<div class="section card"><strong>Calculation assumptions</strong><p class="label">Default Spot taker fee: 0.10% per Spot leg. Convert spread is embedded in its live quote. Additional slippage reserve defaults to 0.05%. The scanner requires the full simulated amount to fit in retrieved order-book depth.</p></div>
+<footer>Paper research only. No quote is accepted and no trade is submitted. Quotes can expire and prices/depth can change between checking and any manual action. A positive estimate is not guaranteed executable profit.</footer>
+</main><script>
+const $=id=>document.getElementById(id);
+const money=n=>(n<0?"−":"")+"$"+Math.abs(Number(n)).toFixed(4);
+async function check(){
+ $("refresh").disabled=true;$("status").textContent="Fetching Binance Convert quotes and Spot order-book depth…";
+ try{
+  const r=await fetch("/api/opportunities",{cache:"no-store"});const d=await r.json();
+  $("updated").textContent=d.generatedAt?"Last check: "+new Date(d.generatedAt).toLocaleTimeString():"";
+  $("count").textContent=d.opportunities?.length??"0";
+  if(d.status==="setup_required"){$("status").textContent=d.message;$("rows").innerHTML='<tr><td colspan="6" class="muted">API credentials required before Convert-vs-Spot quotes can be checked.</td></tr>';return}
+  if(d.status!=="ok")throw new Error(d.error||"API request failed");
+  $("status").textContent=d.opportunities.length?("Checked "+d.checked+" assets. Showing routes with estimated net profit ≥ "+money(d.minProfitUsd)+"."):("Checked "+d.checked+" assets. No opportunities currently meet the minimum net-profit threshold. "+(d.errors?.length?d.errors.length+" asset checks had errors.":""));
+  $("rows").innerHTML=d.opportunities.length?d.opportunities.map(o=>'<tr><td><b>'+o.asset+'</b></td><td>'+o.route+'</td><td>'+money(o.grossProfitUsd)+'</td><td>'+money(o.estimatedFeesUsd)+'</td><td>'+money(o.estimatedSlippageUsd)+'</td><td class="green"><b>'+money(o.netProfitUsd)+'</b></td></tr>').join(''):'<tr><td colspan="6" class="muted">No qualifying opportunity right now.</td></tr>';
+  if(d.errors?.length)$("status").textContent+=" First API issue: "+d.errors[0].asset+" — "+d.errors[0].error;
+ }catch(e){$("status").textContent="Check failed: "+e.message}
+ finally{$("refresh").disabled=false}
+}
+$("refresh").addEventListener("click",check);check();setInterval(check,15000);
+</script></body></html>
